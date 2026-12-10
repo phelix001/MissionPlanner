@@ -17,10 +17,15 @@ namespace MissionPlanner.Controls.BackstageView
         internal Color HighlightColor2 = SystemColors.MenuHighlight;
         private bool _isMouseOver;
 
-        // Points already scale with DPI. The old 10 * (100 / DpiX) divided that scaling back
-        // out; it was a no-op on Windows (DpiX is pinned at 96 by dpiAware=false) and shrank
-        // labels to a few pixels under Mono on HiDPI displays. 10.42pt == old size at 96 DPI.
-        private const float LabelFontSize = 10 * (100f / 96f);
+        // The old 10 * (100 / DpiX) pt was a no-op on Windows (DpiX is pinned at 96 by
+        // dpiAware=false) but shrank labels to a few pixels under Mono on HiDPI displays.
+        // Size in pixels instead: libgdiplus's point-to-pixel conversion does not reliably
+        // follow DpiX, so pixels scaled by DpiScale are the only deterministic option.
+        // 13.89px == 10.42pt at 96 DPI, the size Windows has always rendered.
+        private const float LabelFontPixels = 10 * (100f / 96f) * (96f / 72f);
+
+        private Font CreateLabelFont(FontFamily family) =>
+            new Font(family, LabelFontPixels * BackstageView.DpiScale, FontStyle.Bold, GraphicsUnit.Pixel);
 
         //internal Color HighlightColor1 = Color.FromArgb(0x94, 0xc1, 0x1f);
         //internal Color HighlightColor2 = Color.FromArgb(0xcd, 0xe2, 0x96);
@@ -98,7 +103,7 @@ namespace MissionPlanner.Controls.BackstageView
                                          new Point(Width, midheight - arSize)
                                      };
 
-               using (var font = new Font(FontFamily.GenericSansSerif, LabelFontSize, FontStyle.Bold))
+               using (var font = CreateLabelFont(FontFamily.GenericSansSerif))
                using (var brush = new SolidBrush(SelectedTextColor))
                    g.DrawString(Text, font, brush, 5 * BackstageView.DpiScale, 6 * BackstageView.DpiScale);
 
@@ -124,7 +129,7 @@ namespace MissionPlanner.Controls.BackstageView
                    g.DrawLine(butPen, 0, Height - 1, Width, Height - 1);
                }
                 
-                using (var font = new Font(this.Font.FontFamily, LabelFontSize, FontStyle.Bold))
+                using (var font = CreateLabelFont(this.Font.FontFamily))
                 using (var brush = new SolidBrush(this.UnSelectedTextColor))
                     g.DrawString(Text, font, brush, 5 * BackstageView.DpiScale, 6 * BackstageView.DpiScale);
            }
