@@ -211,6 +211,15 @@ namespace MissionPlanner.Utilities
                 c.Bounds = new Rectangle(location, S(original.Size));
             }
 
+            // Fixed-height text controls designed for a 13px Windows line can be shorter than
+            // one line of the (taller) Linux UI font; libgdiplus then draws nothing at all.
+            if (!c.AutoSize && (c is Label || c is CheckBox || c is RadioButton) && c.Dock == DockStyle.None)
+            {
+                int line = c.Font.Height + c.Padding.Vertical;
+                if (c.Height < line)
+                    c.Height = line;
+            }
+
             if (c is ScrollableControl sc && sc.AutoScrollMinSize != Size.Empty)
                 sc.AutoScrollMinSize = S(sc.AutoScrollMinSize);
 
