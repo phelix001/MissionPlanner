@@ -59,29 +59,6 @@ namespace MissionPlanner.Controls.BackstageView
             return new Font(family, LabelFontPixels * BackstageView.DpiScale * correction, FontStyle.Bold, GraphicsUnit.Pixel);
         }
 
-        // TEMP DEBUG (drop before PR): one-time dump of what libgdiplus reports.
-        private static bool _hidpiLogged;
-        private static void LogHiDpi(Graphics g, Font font, string text)
-        {
-            if (_hidpiLogged) return;
-            _hidpiLogged = true;
-            try
-            {
-                var size = g.MeasureString(text, font);
-                using (var pt = new Font(font.FontFamily, 10.42f, FontStyle.Bold, GraphicsUnit.Point))
-                {
-                    Console.WriteLine("[HIDPI] DpiX={0} DpiY={1} DpiScale={2} TextCorrection={6} PageUnit={3} PageScale={4} Transform=[{5}]",
-                        g.DpiX, g.DpiY, BackstageView.DpiScale, g.PageUnit, g.PageScale,
-                        string.Join(",", g.Transform.Elements), _textCorrection);
-                    Console.WriteLine("[HIDPI] font: family={0} size={1} unit={2} SizeInPoints={3} Height={4} GetHeight(g)={5} Measure('{6}')={7}",
-                        font.FontFamily.Name, font.Size, font.Unit, font.SizeInPoints, font.Height, font.GetHeight(g), text, size);
-                    Console.WriteLine("[HIDPI] 10.42pt: SizeInPoints={0} Height={1} GetHeight(g)={2} Measure={3}",
-                        pt.SizeInPoints, pt.Height, pt.GetHeight(g), g.MeasureString(text, pt));
-                }
-            }
-            catch (Exception ex) { Console.WriteLine("[HIDPI] log failed: " + ex); }
-        }
-
         //internal Color HighlightColor1 = Color.FromArgb(0x94, 0xc1, 0x1f);
         //internal Color HighlightColor2 = Color.FromArgb(0xcd, 0xe2, 0x96);
 
@@ -186,10 +163,7 @@ namespace MissionPlanner.Controls.BackstageView
                 
                 using (var font = CreateLabelFont(g, this.Font.FontFamily))
                 using (var brush = new SolidBrush(this.UnSelectedTextColor))
-                {
-                    LogHiDpi(g, font, Text);
                     g.DrawString(Text, font, brush, 5 * BackstageView.DpiScale, 6 * BackstageView.DpiScale);
-                }
            }
         }
 
