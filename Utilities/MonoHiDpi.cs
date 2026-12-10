@@ -211,12 +211,14 @@ namespace MissionPlanner.Utilities
                 c.Bounds = new Rectangle(location, S(original.Size));
             }
 
-            // Mono draws nothing in a fixed-height Label shorter than about 1.3 lines of its
-            // font (measured: 16.5pt text vanishes at 30px and draws at 40px). Designs sized
-            // for a 13px Windows line hit that with the taller Linux UI font.
+            // With libgdiplus pinned at 96 DPI, Mono draws a fixed-height Label's text line
+            // whole or not at all: a box shorter than the rendered line is left blank
+            // (measured: 16.5pt, Font.Height 30, PreferredHeight 34, blank at 30px, drawn at
+            // 40px). Designs sized for a 13px Windows line hit that. Leave headroom.
             if (!c.AutoSize && (c is Label || c is CheckBox || c is RadioButton) && c.Dock == DockStyle.None)
             {
-                int line = (int)Math.Ceiling(c.Font.Height * 1.3f) + c.Padding.Vertical;
+                int line = Math.Max((int)Math.Ceiling(c.Font.Height * 1.4f), c.PreferredSize.Height + S(3))
+                           + c.Padding.Vertical;
                 if (c.Height < line)
                     c.Height = line;
             }
