@@ -19,13 +19,45 @@ namespace MissionPlanner.Controls.BackstageView
 
         // The old 10 * (100 / DpiX) pt was a no-op on Windows (DpiX is pinned at 96 by
         // dpiAware=false) but shrank labels to a few pixels under Mono on HiDPI displays.
-        // Size in pixels instead: libgdiplus's point-to-pixel conversion does not reliably
-        // follow DpiX, so pixels scaled by DpiScale are the only deterministic option.
         // 13.89px == 10.42pt at 96 DPI, the size Windows has always rendered.
         private const float LabelFontPixels = 10 * (100f / 96f) * (96f / 72f);
 
-        private Font CreateLabelFont(FontFamily family) =>
-            new Font(family, LabelFontPixels * BackstageView.DpiScale, FontStyle.Bold, GraphicsUnit.Pixel);
+        private static float? _textCorrection;
+
+        /// <summary>
+        /// libgdiplus built with Pango reports DpiX from Xft.dpi but lays text out at Pango's
+        /// default 96 DPI, so every font renders at 96/DpiX of its size. Detect that once by
+        /// comparing the font's line height with the measured text height, and compensate.
+        /// On Windows (and any renderer that honours DpiX) the correction is 1.
+        /// </summary>
+        private static float TextCorrection(Graphics g, Font font)
+        {
+            if (_textCorrection == null)
+            {
+                float scale = BackstageView.DpiScale;
+                float correction = 1f;
+                if (scale > 1f)
+                {
+                    float measured = g.MeasureString("Xg", font).Height;
+                    float ratio = measured > 0 ? font.GetHeight(g) / measured : 1f;
+                    // Text that honours DpiX gives ~1; text stuck at 96 DPI gives ~scale.
+                    if (ratio > 1f + (scale - 1f) / 2f)
+                        correction = scale;
+                }
+                _textCorrection = correction;
+            }
+            return _textCorrection.Value;
+        }
+
+        private static Font CreateLabelFont(Graphics g, FontFamily family)
+        {
+            var font = new Font(family, LabelFontPixels * BackstageView.DpiScale, FontStyle.Bold, GraphicsUnit.Pixel);
+            float correction = TextCorrection(g, font);
+            if (correction == 1f)
+                return font;
+            font.Dispose();
+            return new Font(family, LabelFontPixels * BackstageView.DpiScale * correction, FontStyle.Bold, GraphicsUnit.Pixel);
+        }
 
         // TEMP DEBUG (drop before PR): one-time dump of what libgdiplus reports.
         private static bool _hidpiLogged;
@@ -38,9 +70,9 @@ namespace MissionPlanner.Controls.BackstageView
                 var size = g.MeasureString(text, font);
                 using (var pt = new Font(font.FontFamily, 10.42f, FontStyle.Bold, GraphicsUnit.Point))
                 {
-                    Console.WriteLine("[HIDPI] DpiX={0} DpiY={1} DpiScale={2} PageUnit={3} PageScale={4} Transform=[{5}]",
+                    Console.WriteLine("[HIDPI] DpiX={0} DpiY={1} DpiScale={2} TextCorrection={6} PageUnit={3} PageScale={4} Transform=[{5}]",
                         g.DpiX, g.DpiY, BackstageView.DpiScale, g.PageUnit, g.PageScale,
-                        string.Join(",", g.Transform.Elements));
+                        string.Join(",", g.Transform.Elements), _textCorrection);
                     Console.WriteLine("[HIDPI] font: family={0} size={1} unit={2} SizeInPoints={3} Height={4} GetHeight(g)={5} Measure('{6}')={7}",
                         font.FontFamily.Name, font.Size, font.Unit, font.SizeInPoints, font.Height, font.GetHeight(g), text, size);
                     Console.WriteLine("[HIDPI] 10.42pt: SizeInPoints={0} Height={1} GetHeight(g)={2} Measure={3}",
@@ -126,7 +158,7 @@ namespace MissionPlanner.Controls.BackstageView
                                          new Point(Width, midheight - arSize)
                                      };
 
-               using (var font = CreateLabelFont(FontFamily.GenericSansSerif))
+               using (var font = CreateLabelFont(g, FontFamily.GenericSansSerif))
                using (var brush = new SolidBrush(SelectedTextColor))
                    g.DrawString(Text, font, brush, 5 * BackstageView.DpiScale, 6 * BackstageView.DpiScale);
 
@@ -152,7 +184,7 @@ namespace MissionPlanner.Controls.BackstageView
                    g.DrawLine(butPen, 0, Height - 1, Width, Height - 1);
                }
                 
-                using (var font = CreateLabelFont(this.Font.FontFamily))
+                using (var font = CreateLabelFont(g, this.Font.FontFamily))
                 using (var brush = new SolidBrush(this.UnSelectedTextColor))
                 {
                     LogHiDpi(g, font, Text);
