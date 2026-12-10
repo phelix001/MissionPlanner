@@ -151,6 +151,34 @@ namespace MissionPlanner.Utilities
             {
                 root.ResumeLayout(true);
             }
+
+            // A ToolStrip filling a fixed-height panel (the main menu) was sized for the
+            // Windows font. With the taller Linux font, image-above-text items no longer fit,
+            // so grow the host panel to the strip's preferred height.
+            foreach (var node in nodes)
+            {
+                if (node.Key is ToolStrip strip && !strip.AutoSize && strip.Dock == DockStyle.Fill &&
+                    strip.Parent != null && !(strip.Parent is Form))
+                {
+                    try
+                    {
+                        var host = strip.Parent;
+                        int need = strip.GetPreferredSize(new Size(strip.Width, 0)).Height;
+                        int have = host.ClientSize.Height - host.Padding.Vertical;
+                        if (need > have)
+                        {
+                            int height = host.Height + need - have;
+                            if (host.MaximumSize.Height > 0)
+                                height = Math.Min(height, host.MaximumSize.Height);
+                            host.Height = height;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        log.Debug("HiDPI toolstrip host resize failed", ex);
+                    }
+                }
+            }
         }
 
         private static void Collect(Control c, List<KeyValuePair<Control, Rectangle>> nodes)
